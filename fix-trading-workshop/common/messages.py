@@ -95,6 +95,13 @@ FIX_MD_ENTRY_TYPE_OFFER = "1"
 MD_REQ_ID_BOOK_SNAPSHOT = "BOOK"
 
 
+# --- Workshop configuration --------------------------------------------------
+# The workshop trades a SINGLE security so the order book stays simple and
+# everyone is looking at the same book. The client always sends this symbol;
+# change it here if you want a different ticker.
+WORKSHOP_SYMBOL = "AAPL"
+
+
 def side_to_fix(side: Side) -> str:
     """Convert our domain Side enum to the FIX(54) wire value."""
     return FIX_SIDE_BUY if side == Side.BUY else FIX_SIDE_SELL
