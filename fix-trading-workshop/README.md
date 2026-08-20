@@ -63,11 +63,14 @@ python -m exchange.main
 **Terminal 2 — your client:**
 
 ```bash
-python -m client.main --client-id CLIENT_01
+python -m client.main
 ```
 
 You'll get a live order-book view with a menu below it. Submit a buy and a
-sell that cross and watch them trade.
+sell that cross and watch them trade. Everything trades a **single security
+(AAPL)**, so you're never asked for a symbol — it keeps the order book simple
+and everyone looking at the same book. You don't pick a client id either: the
+client automatically grabs a free one.
 
 > **Important:** always run from *inside* this `fix-trading-workshop/` folder —
 > QuickFIX resolves the paths in the `.cfg` files relative to your current
@@ -79,11 +82,13 @@ Everything above is fully local. To trade on a **shared** book with other
 people, point your client at the instructor's machine instead of your own:
 
 ```bash
-python -m client.main --client-id CLIENT_07 --host 10.0.0.42 --port 9000
+python -m client.main --host 10.0.0.42 --port 9000
 ```
 
-(Each participant needs a unique `--client-id`; the shared acceptor
-pre-declares `CLIENT_01`…`CLIENT_20`.)
+That's it — no id to coordinate. Each client automatically claims a free slot
+(the exchange supports up to **50 participants**), so nobody hits an "id
+already in use" error. If you ever want a specific id you can still pass
+`--client-id CLIENT_07`.
 
 ---
 
@@ -145,7 +150,7 @@ fix-trading-workshop/
 │   └── messages.py           #   FIX tag constants + conversions
 │
 ├── config/
-│   ├── acceptor.cfg          #   exchange session settings (20 client sessions)
+│   ├── acceptor.cfg          #   exchange session settings (50 client sessions)
 │   └── client.cfg.template   #   per-client session settings
 │
 └── tests/                    #   pytest suite (see below)

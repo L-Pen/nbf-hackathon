@@ -21,6 +21,7 @@ a friendly message instead of crashing the loop.
 import quickfix as fix
 
 from client.fix_client import TradingClient
+from common.messages import WORKSHOP_SYMBOL
 from common.models import Side
 
 
@@ -30,10 +31,6 @@ def _prompt_nonempty(label: str) -> str:
         if raw:
             return raw
         print("  Please enter a value.")
-
-
-def _prompt_symbol() -> str:
-    return _prompt_nonempty("  Symbol (e.g. AAPL)").upper()
 
 
 def _prompt_side() -> Side:
@@ -77,8 +74,7 @@ def _prompt_positive_int(label: str) -> int:
 def _submit_flow(client: TradingClient) -> None:
     client.suspend_render()
     try:
-        print("\n  -- New order --")
-        symbol = _prompt_symbol()
+        print(f"\n  -- New order ({WORKSHOP_SYMBOL}) --")
         side = _prompt_side()
         price = _prompt_positive_float("  Price")
         quantity = _prompt_positive_int("  Quantity")
@@ -86,7 +82,7 @@ def _submit_flow(client: TradingClient) -> None:
         client.resume_render()
 
     try:
-        cl_ord_id = client.send_new_order(symbol, side, price, quantity)
+        cl_ord_id = client.send_new_order(WORKSHOP_SYMBOL, side, price, quantity)
         print(f"  Order submitted (ClOrdID={cl_ord_id}).")
     except fix.SessionNotFound:
         print("  Not connected to the exchange yet -- give it a second and try again.")
