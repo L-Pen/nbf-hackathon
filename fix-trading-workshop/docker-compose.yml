@@ -1,0 +1,16 @@
+# Optional convenience for running the SHARED exchange (e.g. the instructor's
+# venue for the group demo). Participants still run their clients natively:
+#
+#   docker compose up            # starts the exchange on port 9000
+#   python -m client.main --client-id CLIENT_07 --host <this-machine-ip>
+#
+# For the purely-local workflow you don't need Docker at all -- just
+# `python -m exchange.main` and `python -m client.main` in two terminals.
+services:
+  exchange:
+    build: .
+    image: fix-trading-workshop-exchange
+    ports:
+      - "9000:9000"
+    # ResetOn* is enabled in config/acceptor.cfg, so each run starts clean and
+    # no message-store persistence is needed between runs.

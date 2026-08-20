@@ -1,0 +1,7 @@
+# Miniature FIX Trading Platform — workshop dependencies
+# Real FIX engine (QuickFIX/Python). Ships a prebuilt wheel on most
+# platforms; on some systems it compiles from source (needs a C++ toolchain).
+quickfix==1.16.0
+
+# Test runner for the workshop test suite.
+pytest>=7.0

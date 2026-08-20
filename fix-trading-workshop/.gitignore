@@ -1,0 +1,13 @@
+# QuickFIX runtime state (message store + session logs) — regenerated each run
+store/
+log/
+
+# Generated per-client session configs
+*.generated.cfg
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
