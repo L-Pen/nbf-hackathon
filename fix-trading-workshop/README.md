@@ -151,10 +151,10 @@ fix-trading-workshop/
 └── tests/                    #   pytest suite (see below)
 ```
 
-> **Where's the solution?** This is the **starter** branch — the two TODO
-> functions are intentionally blank. The complete, working implementation
-> lives on a **separate branch, `nbf-workshop-solution`**, so the answers
-> aren't sitting next to the exercise. See "For the instructor" below.
+> **You are on the `nbf-workshop-solution` branch** — the two TODO functions
+> are already implemented and everything works out of the box (all tests
+> pass). The blank exercise is on the **`nbf-workshop`** branch; that's what
+> participants use.
 
 ---
 
@@ -166,21 +166,15 @@ pytest -q
 
 - `tests/test_order_book.py` and `tests/test_parser.py` pass out of the box
   (that code is scaffold).
-- `tests/test_matching.py` **fails until you implement TODO #2** — use it to
-  drive your work, then watch it go green.
+On this solution branch **all tests pass**, including `tests/test_matching.py`.
+On the participant (`nbf-workshop`) branch, `test_matching.py` fails until
+TODO #2 is implemented — it's there to drive their work.
 
 ### For the instructor
 
-The complete solution is a **separate git branch**. To run a fully-working
-exchange (for the shared group demo, or to debug a participant), check it out:
-
-```bash
-git checkout nbf-workshop-solution   # all tests pass, exchange fully working
-python -m exchange.main
-git checkout nbf-workshop             # back to the exercise
-```
-
-To see just the answers, diff the branches:
+You're on the solution branch, so `python -m exchange.main` runs a
+fully-working exchange (use it for the shared group demo or to debug a
+participant). To see just the answers versus the exercise:
 
 ```bash
 git diff nbf-workshop..nbf-workshop-solution -- exchange/dispatcher.py exchange/matching_engine.py

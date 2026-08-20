@@ -1,56 +1,19 @@
-"""Inbound FIX message dispatch.
+"""Inbound FIX message dispatch -- THE SOLUTION to workshop TODO #1.
 
-============================================================================
-  WORKSHOP TODO #1  --  FIX MESSAGE PARSING & DISPATCH
-============================================================================
-This is the FIX-side challenge. A raw FIX message has arrived at the
-exchange; your job is to figure out what it is and do the right thing with
-it. Everything you need is already written -- you're wiring it together.
+This is the piece the workshop asks students to write themselves: given an
+inbound application-level FIX message, figure out what kind of message it
+is and do the right thing with it. The starter/exercise version of this
+repo blanks this function's body out as "TODO #1"; this file is the
+reference implementation.
 
-The building blocks available to you:
-
-  Reading the message (see exchange/fix_parser.py):
-    get_header_field(message, TAG_MSG_TYPE)      -> "D", "F", ... (the type)
-    get_header_field(message, TAG_SENDER_COMP_ID)-> the client's id
-    parse_new_order_single(message, session_id, sender_comp_id, arrival_seq)
-                                                 -> a domain Order
-    parse_cancel(message)                        -> (orig_cl_ord_id, symbol)
-
-  The exchange object (see exchange/acceptor.py) gives you:
-    exchange.next_arrival_sequence()             -> server-assigned sequence
-    exchange.get_book(symbol)                    -> the OrderBook for a symbol
-    exchange.register_order(order_id, symbol, session_id)  -> remember owner
-    exchange.session_for_order(order_id)         -> look up who owns an order
-
-  The order book (see exchange/order_book.py):
-    book.add(order)          book.cancel(order_id)
-
-  Building/sending replies (see exchange/execution_report.py):
-    send_execution_report(build_new_ack(order),    session_id)
-    send_execution_report(build_cancel_ack(order),  session_id)
-    send_execution_report(build_fill(order, qty, px), session_id)
-
-  Matching (your TODO #2):
-    match(book)  -> list[Trade];  each Trade has .buy_order .sell_order
-                    .quantity .price
-
-WHAT handle_message SHOULD DO:
-  1. Read the MsgType(35) header field.
-  2. If it's a NewOrderSingle ("D"):
-       - assign a server-side arrival_sequence,
-       - parse the order, add it to the right book, register who owns it,
-       - send a NEW ack back to the sender,
-       - run match() and send a FILLED report to BOTH sides of each trade.
-  3. If it's an OrderCancelRequest ("F"):
-       - parse out the original order id + symbol,
-       - cancel it in the right book,
-       - if an order was actually cancelled, send a CANCELED ack.
-  4. Anything else: ignore it (don't crash).
-
-The exchange wraps this function in a try/except, so a mistake here won't
-take down the venue -- but aim to handle the happy path cleanly. Run
-`pytest` and use the live client to see your orders appear and trade.
-============================================================================
+Everything here is intentionally readable top-to-bottom rather than clever:
+    1. Look at MsgType(35) to decide what kind of message this is.
+    2. NewOrderSingle(D)  -> parse it into an Order, add it to the right
+       book, remember which session owns it, then try to match the book.
+    3. OrderCancelRequest(F) -> parse it, cancel the order in the right
+       book if it's still live, and acknowledge the cancel.
+    4. Anything else -> ignored (a real exchange would reject unknown/
+       unsupported message types; out of scope for this workshop).
 """
 
 import quickfix as fix
@@ -67,30 +30,77 @@ from exchange.matching_engine import match
 
 
 def handle_message(message: "fix.Message", session_id: "fix.SessionID", exchange) -> None:
-    """Route one inbound application message. See TODO #1 above."""
+    """Route one inbound application message to the right handler.
 
-    # TODO #1: implement message parsing + dispatch.
-    #
-    #   msg_type = get_header_field(message, TAG_MSG_TYPE)
-    #   if msg_type == MSG_TYPE_NEW_ORDER_SINGLE:
-    #       ... handle a new order (parse, add, ack, match, report fills) ...
-    #   elif msg_type == MSG_TYPE_ORDER_CANCEL_REQUEST:
-    #       ... handle a cancel (parse, cancel, ack) ...
-    #   else:
-    #       ... ignore unsupported message types ...
-    #
-    # Until you implement this, nothing happens to inbound orders: submit an
-    # order from the client and you'll see it does NOT appear in the live
-    # book. That's your cue -- make it appear!
-    pass
+    `exchange` is the running exchange.acceptor.Exchange instance -- it owns
+    the order books, the order_id -> (symbol, session) map, and the
+    server-side arrival_sequence counter. We mutate/query it rather than
+    holding any state in this module, so this function stays a pure "given
+    a message and the exchange, do the right thing" dispatcher.
+    """
+    msg_type = get_header_field(message, TAG_MSG_TYPE)
+
+    if msg_type == MSG_TYPE_NEW_ORDER_SINGLE:
+        _handle_new_order_single(message, session_id, exchange)
+    elif msg_type == MSG_TYPE_ORDER_CANCEL_REQUEST:
+        _handle_cancel_request(message, session_id, exchange)
+    else:
+        # Unsupported/unknown message type for this workshop -- ignore it
+        # rather than crash the exchange.
+        print(f"[dispatcher] ignoring unsupported MsgType={msg_type!r}")
+
+
+def _handle_new_order_single(message: "fix.Message", session_id: "fix.SessionID", exchange) -> None:
+    # The client that sent this order is identified by the session's
+    # SenderCompID header field -- never trust a client-asserted identity
+    # field inside the message body for this.
+    sender_comp_id = get_header_field(message, TAG_SENDER_COMP_ID)
+
+    # Server assigns arrival_sequence at the moment the order arrives; this
+    # is what gives price-time priority its "time" component, and it must
+    # never come from the client.
+    arrival_sequence = exchange.next_arrival_sequence()
+
+    order = parse_new_order_single(message, session_id, sender_comp_id, arrival_sequence)
+
+    # Route to (or create) the book for this symbol, and add the order.
+    book = exchange.get_book(order.symbol)
+    book.add(order)
+
+    # Remember which session owns this order so cancels and fill reports
+    # can find their way back to the right participant later.
+    exchange.register_order(order.order_id, order.symbol, session_id)
+
+    # Acknowledge receipt (ExecType=NEW) before attempting to match, so a
+    # participant always sees a NEW ack even if their order fills instantly.
+    send_execution_report(build_new_ack(order), session_id)
+
+    # Try to match the book now that a new order has entered it. This may
+    # produce zero, one, or several trades (e.g. one big incoming order
+    # sweeping several resting orders).
+    trades = match(book)
+    for trade in trades:
+        _report_trade(trade, exchange)
+
+
+def _handle_cancel_request(message: "fix.Message", session_id: "fix.SessionID", exchange) -> None:
+    orig_cl_ord_id, symbol = parse_cancel(message)
+
+    book = exchange.get_book(symbol)
+    cancelled_order = book.cancel(orig_cl_ord_id)
+
+    if cancelled_order is None:
+        # Nothing to cancel (already filled, already cancelled, or unknown
+        # id) -- silently ignore for this workshop rather than sending a
+        # Cancel Reject message.
+        print(f"[dispatcher] cancel request for unknown/inactive order {orig_cl_ord_id!r}")
+        return
+
+    send_execution_report(build_cancel_ack(cancelled_order), session_id)
 
 
 def _report_trade(trade, exchange) -> None:
-    """Send a FILLED ExecutionReport to both sides of a trade.
-
-    (Provided for you -- routing a fill back to each participant's session is
-    boilerplate. You can call this from handle_message once you have trades.)
-    """
+    """Send a FILLED ExecutionReport to both sides of a trade."""
     buy_session = exchange.session_for_order(trade.buy_order.order_id)
     sell_session = exchange.session_for_order(trade.sell_order.order_id)
 
