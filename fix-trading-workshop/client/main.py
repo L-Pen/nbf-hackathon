@@ -26,8 +26,8 @@ import quickfix as fix
 
 from client.cli import run_cli
 from client.fix_client import TradingClient
+from common import resources
 
-DEFAULT_TEMPLATE = "config/client.cfg.template"
 GENERATED_DIR = "config/generated"
 
 # Must match the number of [SESSION] blocks pre-declared in config/acceptor.cfg.
@@ -50,6 +50,7 @@ def _render_config(template_path: str, client_id: str, host: str, port: int) -> 
         contents.replace("__CLIENT_ID__", client_id)
         .replace("__HOST__", host)
         .replace("__PORT__", str(port))
+        .replace("__DATA_DICTIONARY__", resources.data_dictionary_path())
     )
 
     os.makedirs(GENERATED_DIR, exist_ok=True)
@@ -159,12 +160,16 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=9000, help="Exchange port (default: 9000)")
     parser.add_argument(
         "--config",
-        default=DEFAULT_TEMPLATE,
-        help=f"Path to the client config template (default: {DEFAULT_TEMPLATE})",
+        default=None,
+        help="Path to the client config template (defaults to the bundled one).",
     )
     args = parser.parse_args()
 
-    app, initiator = _connect(args.client_id, args.config, args.host, args.port)
+    # When frozen, run from the executable's own folder so store/log land there.
+    resources.prepare_runtime_cwd()
+
+    template = args.config or resources.resource_path("config", "client.cfg.template")
+    app, initiator = _connect(args.client_id, template, args.host, args.port)
     app._log(f"connected as {app.client_id}")
 
     try:
