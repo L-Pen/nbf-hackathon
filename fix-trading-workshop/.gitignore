@@ -2,8 +2,17 @@
 store/
 log/
 
-# Generated per-client session configs
+# Generated per-client / acceptor session configs
 *.generated.cfg
+config/generated/
+
+# PyInstaller build outputs
+build/
+dist/
+*.spec
+
+# Editable TODO files created next to a running exchange executable
+student/
 
 # Python
 __pycache__/

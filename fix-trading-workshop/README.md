@@ -92,6 +92,47 @@ already in use" error. If you ever want a specific id you can still pass
 
 ---
 
+## Running as a prebuilt executable (no Python, no install)
+
+For participants who'd rather not install Python and dependencies, the same
+exchange and client ship as **standalone executables** — just download and run.
+
+- **`fix-client`** — run it (optionally `--host <exchange-ip>`) and trade.
+  Nothing to install, nothing to edit.
+- **`fix-exchange`** — on first launch it creates a **`student/` folder next to
+  itself** containing the two files you edit: `dispatcher.py` (TODO #1) and
+  `matching_engine.py` (TODO #2). Edit those with any text editor and **re-run
+  the executable** — your changes take effect immediately, no rebuild and no
+  Python required. Same progressive reveal as the source version.
+
+```
+your-folder/
+├── fix-exchange          run this
+└── student/              created on first run
+    ├── dispatcher.py     <-- edit TODO #1 here
+    └── matching_engine.py<-- edit TODO #2 here
+```
+
+> **macOS:** the binaries are unsigned, so Gatekeeper blocks them on first
+> launch. Right-click → Open (once), or clear the quarantine flag:
+> `xattr -dr com.apple.quarantine fix-exchange fix-client`.
+
+### Building the executables
+
+Executables are OS-specific and built with `packaging/build.sh` on the target
+OS (the machine needs Python with `quickfix` installed — it gets bundled in):
+
+```bash
+bash packaging/build.sh      # outputs dist/fix-exchange and dist/fix-client
+```
+
+Run it on macOS for the Mac binaries, on Windows (Git Bash) for the `.exe`s,
+and on Linux for Linux binaries. Build the **participant** binaries from the
+`nbf-workshop` branch so the seeded `student/` files are the blank exercise
+(building from `nbf-workshop-solution` would seed the completed answers).
+
+---
+
 ## The client screen
 
 ```
